@@ -451,3 +451,111 @@
             saveState();
         });
 
+        /**
+         * ESQUEMAS TÁTICOS E QUARTETOS
+         */
+        function getPlayerById(id) {
+            return appState.players.find(p => p.id === id);
+        }
+
+        function getShortName(fullName) {
+            const parts = fullName.trim().split(' ');
+            if (parts.length === 1) return parts[0];
+            if (parts[0].toLowerCase() === 'gustavo') {
+                return `G. ${parts[1]}`;
+            }
+            return `${parts[0]} ${parts[1][0]}.`;
+        }
+
+        function setFormation(formationKey) {
+            const form = FORMATIONS[formationKey];
+            if (!form) return;
+            appState.formation = formationKey;
+
+            appState.onCourt.forEach((item, idx) => {
+                const slotData = form.slots[idx];
+                if (slotData) {
+                    item.slot = slotData.slot;
+                    item.x = slotData.x;
+                    item.y = slotData.y;
+                }
+            });
+
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`Esquema ${form.label} aplicado na quadra!`, 'success');
+        }
+
+        function loadQuartet(num) {
+            appState.activeQuartet = num;
+            const form = FORMATIONS[appState.formation] || FORMATIONS['3-1'];
+            const ids = num === 1
+                ? ['roger', 'gustavo_s', 'gustavo_a', 'samuel', 'joao']
+                : ['roger', 'rafael', 'pedro', 'vitor', 'michel'];
+
+            // Garante que os IDs existam no elenco atual
+            const validIds = ids.map((id, i) => getPlayerById(id) ? id : (appState.players[i]?.id || appState.players[0].id));
+
+            appState.onCourt = validIds.map((pid, idx) => ({
+                playerId: pid,
+                slot: form.slots[idx].slot,
+                x: form.slots[idx].x,
+                y: form.slots[idx].y
+            }));
+
+            selectedStarterIndex = null;
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`Quarteto ${num} posicionado em quadra!`, 'info');
+        }
+
+        function saveCustomQuartet() {
+            appState.savedCustomQuartet = JSON.parse(JSON.stringify(appState.onCourt));
+            saveState();
+            updateControlsUI();
+            showToast('Formação atual salva como favorita!', 'success');
+        }
+
+        function loadCustomQuartet() {
+            if (!appState.savedCustomQuartet) return;
+            appState.onCourt = JSON.parse(JSON.stringify(appState.savedCustomQuartet));
+            appState.activeQuartet = 'custom';
+            selectedStarterIndex = null;
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast('Formação salva carregada na quadra!', 'info');
+        }
+
+        function updateControlsUI() {
+            // Botões de Esquema
+            ['3-1', '2-2', '4-0'].forEach(key => {
+                const btn = document.getElementById(`form-${key}`);
+                if (appState.formation === key) {
+                    btn.className = 'formation-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'formation-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition';
+                }
+            });
+
+            // Botões de Quartetos
+            const q1 = document.getElementById('btn-q1');
+            const q2 = document.getElementById('btn-q2');
+            const activeClass = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition';
+            const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:border-emerald-500/50 transition';
+
+            q1.className = appState.activeQuartet === 1 ? activeClass : inactiveClass;
+            q2.className = appState.activeQuartet === 2 ? activeClass : inactiveClass;
+
+            document.getElementById('current-formation-badge').textContent = appState.formation;
+
+            const loadSavedBtn = document.getElementById('btn-load-saved');
+            if (appState.savedCustomQuartet) {
+                loadSavedBtn.classList.remove('hidden');
+            } else {
+                loadSavedBtn.classList.add('hidden');
+            }
+        }
+
