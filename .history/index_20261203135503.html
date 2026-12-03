@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Organizador Tático - Futsal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Prancheta Tática & Elenco</h1>
+      <span>Gestão de Formação e Posições</span>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="aplicarQuarteto(1)">Quarteto 1</button>
+      <button class="btn btn-secondary" onclick="aplicarQuarteto(2)">Quarteto 2</button>
+      <button class="btn btn-primary" onclick="salvarFormacaoPersonalizada()">Salvar Formação</button>
+      <button class="btn btn-outline" onclick="carregarFormacaoPersonalizada()">Carregar Salva</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Coluna da Quadra -->
+    <section class="card court-section">
+      <div class="section-header">
+        <h2>Quadra Titular</h2>
+        <div class="formation-controls">
+          <label for="esquema-select">Esquema:</label>
+          <select id="esquema-select" onchange="mudarEsquema(this.value)">
+            <option value="3-1">3-1 (Losango)</option>
+            <option value="2-2">2-2 (Quadrado)</option>
+            <option value="4-0">4-0 (Linha)</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="helper-text">Arraste os jogadores para ajustar o posicionamento ou clique para trocar com um reserva.</p>
+
+      <div class="court" id="futsal-court">
+        <!-- Linhas da quadra -->
+        <div class="court-line center-line"></div>
+        <div class="court-circle center-circle"></div>
+        <div class="court-spot center-spot"></div>
+        <div class="court-area left-area"></div>
+        <div class="court-area right-area"></div>
+        <div class="court-goal left-goal"></div>
+        <div class="court-goal right-goal"></div>
+
+        <!-- Jogadores titulares são renderizados aqui via JS -->
+        <div id="titulares-layer"></div>
+      </div>
+
+      <div class="bench-box">
+        <h3>Banco de Reservas (Disponíveis)</h3>
+        <div id="reservas-list" class="reservas-grid"></div>
+      </div>
+    </section>
+
+    <!-- Coluna do Elenco -->
+    <section class="card roster-section">
+      <div class="section-header">
+        <h2>Elenco Completo (<span id="total-jogadores">9</span>)</h2>
+        <button class="btn btn-sm btn-outline" onclick="resetarDados()">Restaurar Padrão</button>
+      </div>
+
+      <form class="add-player-form" onsubmit="adicionarJogador(event)">
+        <input type="text" id="novo-nome" placeholder="Nome do jogador..." required>
+        <select id="nova-posicao">
+          <option value="Goleiro">Goleiro</option>
+          <option value="Fixo">Fixo</option>
+          <option value="Ala Direito">Ala Direito</option>
+          <option value="Ala Esquerdo">Ala Esquerdo</option>
+          <option value="Pivô">Pivô</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+      </form>
+
+      <div class="roster-list" id="elenco-list"></div>
+    </section>
+  </main>
+
+  <!-- Modal de Substituição -->
+  <div id="modal-sub" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Substituir <span id="sub-titular-nome"></span></h3>
+        <button class="close-btn" onclick="fecharModal()">&times;</button>
+      </div>
+      <p>Escolha quem entra no lugar:</p>
+      <div id="modal-reservas-opcoes" class="modal-options"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
