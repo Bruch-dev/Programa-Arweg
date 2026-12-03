@@ -372,3 +372,82 @@
         // Índice do titular selecionado para troca rápida (0 a 4, ou null)
         let selectedStarterIndex = null;
 
+        /**
+         * PERSISTÊNCIA LOCAL (LOCALSTORAGE)
+         */
+        function loadState() {
+            try {
+                const raw = localStorage.getItem('futsal_org_tatica_v2');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = { ...appState, ...parsed };
+                }
+            } catch (e) {
+                console.error('Erro ao carregar dados:', e);
+            }
+            applyTheme(appState.theme);
+            document.getElementById('team-name-input').value = appState.teamName || 'MEU TIME DE FUTSAL';
+        }
+
+        function saveState() {
+            try {
+                appState.teamName = document.getElementById('team-name-input').value.trim() || 'MEU TIME DE FUTSAL';
+                localStorage.setItem('futsal_org_tatica_v2', JSON.stringify(appState));
+            } catch (e) {
+                console.error('Erro ao salvar dados:', e);
+            }
+        }
+
+        /**
+         * UTILITÁRIOS DE UI (TOAST E MODAL)
+         */
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-zinc-900 text-white border-zinc-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warning: 'bg-amber-500 text-zinc-950 border-amber-400 font-bold'
+            };
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+
+            requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+            document.getElementById('confirm-cancel').onclick = close;
+            document.getElementById('confirm-ok').onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        /**
+         * TEMA CLARO / ESCURO
+         */
+        function applyTheme(theme) {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            appState.theme = theme;
+        }
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
+            saveState();
+        });
+
