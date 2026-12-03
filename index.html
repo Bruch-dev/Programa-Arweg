@@ -729,3 +729,81 @@
             saveState();
             showToast(`🔄 ${benchPlayer.name} entrou no lugar de ${outgoing.name}.`, 'success');
         }
+
+/**
+         * DRAG & DROP + CLIQUE NOS TOKENS DA QUADRA (MOUSE E TOUCH)
+         */
+        function setupTokenInteraction(tokenEl, courtIndex) {
+            const court = document.getElementById('court-container');
+            let isDragging = false;
+            let hasMoved = false;
+            let startX = 0;
+            let startY = 0;
+
+            const onMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                if (Math.abs(clientX - startX) > 4 || Math.abs(clientY - startY) > 4) {
+                    hasMoved = true;
+                }
+                const rect = court.getBoundingClientRect();
+                let xPct = ((clientX - rect.left) / rect.width) * 100;
+                let yPct = ((clientY - rect.top) / rect.height) * 100;
+
+                xPct = Math.max(5, Math.min(95, xPct));
+                yPct = Math.max(8, Math.min(92, yPct));
+
+                tokenEl.style.left = `${xPct}%`;
+                tokenEl.style.top = `${yPct}%`;
+                appState.onCourt[courtIndex].x = Math.round(xPct * 10) / 10;
+                appState.onCourt[courtIndex].y = Math.round(yPct * 10) / 10;
+                updateTacticalPolygon();
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                tokenEl.classList.remove('dragging');
+
+                window.removeEventListener('mousemove', mouseMoveHandler);
+                window.removeEventListener('mouseup', onEnd);
+                window.removeEventListener('touchmove', touchMoveHandler);
+                window.removeEventListener('touchend', onEnd);
+
+                if (!hasMoved) {
+                    // Foi um clique simples: seleciona/desseleciona para troca
+                    selectStarterForSwap(courtIndex);
+                } else {
+                    saveState();
+                }
+            };
+
+            const mouseMoveHandler = e => onMove(e.clientX, e.clientY);
+            const touchMoveHandler = e => {
+                if (e.touches.length > 0) {
+                    onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            };
+
+            tokenEl.addEventListener('mousedown', e => {
+                e.preventDefault();
+                isDragging = true;
+                hasMoved = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                tokenEl.classList.add('dragging');
+                window.addEventListener('mousemove', mouseMoveHandler);
+                window.addEventListener('mouseup', onEnd);
+            });
+
+            tokenEl.addEventListener('touchstart', e => {
+                if (e.touches.length > 0) {
+                    isDragging = true;
+                    hasMoved = false;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    tokenEl.classList.add('dragging');
+                    window.addEventListener('touchmove', touchMoveHandler, { passive: false });
+                    window.addEventListener('touchend', onEnd);
+                }
+            }, { passive: true });
+        }
