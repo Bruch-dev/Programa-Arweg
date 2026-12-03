@@ -291,3 +291,84 @@
         </section>
 
     </main>
+
+    <script>
+        /**
+         * DADOS INICIAIS DO ELENCO (9 JOGADORES)
+         */
+        const DEFAULT_PLAYERS = [
+            { id: 'roger', name: 'Roger', role: 'Goleiro', present: true, note: 'Goleiro titular • Boa reposição' },
+            { id: 'gustavo_s', name: 'Gustavo Silveira', role: 'Fixo', present: true, note: 'Marcação firme e saída de bola' },
+            { id: 'samuel', name: 'Samuel', role: 'Ala Direito', present: true, note: 'Velocidade e recomposição' },
+            { id: 'gustavo_a', name: 'Gustavo Alex', role: 'Ala Esquerdo', present: true, note: 'Drible curto e passe' },
+            { id: 'joao', name: 'João', role: 'Pivô', present: true, note: 'Referência no ataque / parede' },
+            { id: 'michel', name: 'Michel', role: 'Goleiro / Pivô', present: true, note: 'Revezamento no gol ou pivô' },
+            { id: 'rafael', name: 'Rafael', role: 'Fixo', present: true, note: 'Cobertura defensiva e chute' },
+            { id: 'vitor', name: 'Vitor', role: 'Ala Direito', present: true, note: 'Contra-ataque rápido' },
+            { id: 'pedro', name: 'Pedro', role: 'Ala Esquerdo', present: true, note: 'Apoio ofensivo e marcação' }
+        ];
+
+        // Coordenadas (x%, y%) na quadra para cada esquema tático
+        const FORMATIONS = {
+            '3-1': {
+                label: '3-1 (Losango)',
+                slots: [
+                    { slot: 'GOL', x: 10, y: 50 },
+                    { slot: 'FIX', x: 30, y: 50 },
+                    { slot: 'ALA-E', x: 52, y: 20 },
+                    { slot: 'ALA-D', x: 52, y: 80 },
+                    { slot: 'PIV', x: 76, y: 50 }
+                ]
+            },
+            '2-2': {
+                label: '2-2 (Quadrado)',
+                slots: [
+                    { slot: 'GOL', x: 10, y: 50 },
+                    { slot: 'FIX-E', x: 34, y: 28 },
+                    { slot: 'FIX-D', x: 34, y: 72 },
+                    { slot: 'ALA/PIV-E', x: 66, y: 28 },
+                    { slot: 'ALA/PIV-D', x: 66, y: 72 }
+                ]
+            },
+            '4-0': {
+                label: '4-0 (Linha)',
+                slots: [
+                    { slot: 'GOL', x: 10, y: 50 },
+                    { slot: 'ALA-E', x: 48, y: 15 },
+                    { slot: 'FIX-E', x: 44, y: 38 },
+                    { slot: 'FIX-D', x: 44, y: 62 },
+                    { slot: 'ALA-D', x: 48, y: 85 }
+                ]
+            }
+        };
+
+        const AVAILABLE_ROLES = [
+            'Goleiro',
+            'Fixo',
+            'Ala Direito',
+            'Ala Esquerdo',
+            'Pivô',
+            'Goleiro / Pivô',
+            'Coringa'
+        ];
+
+        // Estado Global
+        let appState = {
+            teamName: 'MEU TIME DE FUTSAL',
+            players: JSON.parse(JSON.stringify(DEFAULT_PLAYERS)),
+            formation: '3-1',
+            activeQuartet: 1,
+            onCourt: [
+                { playerId: 'roger', slot: 'GOL', x: 10, y: 50 },
+                { playerId: 'gustavo_s', slot: 'FIX', x: 30, y: 50 },
+                { playerId: 'gustavo_a', slot: 'ALA-E', x: 52, y: 20 },
+                { playerId: 'samuel', slot: 'ALA-D', x: 52, y: 80 },
+                { playerId: 'joao', slot: 'PIV', x: 76, y: 50 }
+            ],
+            savedCustomQuartet: null,
+            theme: 'dark'
+        };
+
+        // Índice do titular selecionado para troca rápida (0 a 4, ou null)
+        let selectedStarterIndex = null;
+
