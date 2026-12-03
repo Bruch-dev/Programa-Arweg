@@ -807,3 +807,111 @@
                 }
             }, { passive: true });
         }
+
+/**
+         * GESTÃO DO ELENCO (EDITAR POSIÇÕES, PRESENÇA, OBSERVAÇÕES E ADICIONAR/REMOVER)
+         */
+        function renderRoster() {
+            const grid = document.getElementById('roster-grid');
+            grid.innerHTML = '';
+
+            const presentCount = appState.players.filter(p => p.present).length;
+            document.getElementById('header-present-badge').textContent = `${presentCount}/${appState.players.length} Disponíveis`;
+
+            const onCourtIds = appState.onCourt.map(item => item.playerId);
+
+            appState.players.forEach(player => {
+                const isStarter = onCourtIds.includes(player.id);
+                const badgeStyle = getRoleBadgeStyle(player.role);
+
+                const roleOptions = AVAILABLE_ROLES.map(r => 
+                    `<option value="${r}" ${player.role === r ? 'selected' : ''}>${r}</option>`
+                ).join('');
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
+                    player.present 
+                    ? 'bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200 dark:border-zinc-800' 
+                    : 'bg-slate-100/40 dark:bg-zinc-950/20 border-slate-200/50 dark:border-zinc-800/40 opacity-65'
+                }`;
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Linha Superior: Nome, Status Titular/Reserva e Presença -->
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-extrabold text-base">${player.name}</h3>
+                                    ${isStarter 
+                                        ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Titular</span>' 
+                                        : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">Reserva</span>'
+                                    }
+                                </div>
+                            </div>
+
+                            <button onclick="togglePresence('${player.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition shrink-0 ${
+                                player.present 
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25' 
+                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/25'
+                            }">
+                                ${player.present ? '✓ Confirmado' : '✕ Ausente'}
+                            </button>
+                        </div>
+
+                        <!-- Seletor de Posição (Editável a qualquer momento) -->
+                        <div class="mb-3">
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Posição Principal</label>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full shrink-0 ${badgeStyle.split(' ')[0]}"></span>
+                                <select onchange="changePlayerRole('${player.id}', this.value)" class="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-bold px-3 py-2 focus:outline-none focus:border-emerald-500 transition">
+                                    ${roleOptions}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Campo de Observação / Característica -->
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Características / Notas</label>
+                            <input type="text" value="${player.note || ''}" onchange="updatePlayerNote('${player.id}', this.value)" placeholder="Ex: Canhoto, bom passe..." class="w-full bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl text-xs px-3 py-2 text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-emerald-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Rodapé Discreto do Card (Remover se houver mais de 5 atletas) -->
+                    ${appState.players.length > 5 ? `
+                        <div class="pt-2 border-t border-slate-200/60 dark:border-zinc-800/80 flex justify-end">
+                            <button onclick="removePlayer('${player.id}')" class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 transition">
+                                Remover do elenco
+                            </button>
+                        </div>
+                    ` : ''}
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function changePlayerRole(playerId, newRole) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.role = newRole;
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+            showToast(`Posição de ${player.name} alterada para ${newRole}.`, 'info');
+        }
+
+        function togglePresence(playerId) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.present = !player.present;
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+        }
+
+        function updatePlayerNote(playerId, newNote) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.note = newNote.trim();
+            saveState();
+        }
