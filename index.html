@@ -559,3 +559,173 @@
             }
         }
 
+        /**
+         * RENDERIZAÇÃO DA QUADRA, TITULARES E BANCO DE RESERVAS
+         */
+        function getRoleBadgeStyle(roleOrSlot) {
+            const val = roleOrSlot.toUpperCase();
+            if (val.includes('GOL')) return 'bg-amber-500 border-amber-200 text-zinc-950';
+            if (val.includes('FIX')) return 'bg-blue-600 border-blue-200 text-white';
+            if (val.includes('PIV')) return 'bg-rose-600 border-rose-200 text-white';
+            if (val.includes('CORINGA')) return 'bg-purple-600 border-purple-200 text-white';
+            return 'bg-zinc-900 border-emerald-300 text-white';
+        }
+
+        function updateTacticalPolygon() {
+            const poly = document.getElementById('tactical-lines');
+            if (!poly || appState.onCourt.length < 5) return;
+            // Conecta os 4 jogadores de linha (índices 1, 2, 4, 3 para formar o polígono sem cruzar)
+            const order = [1, 2, 4, 3];
+            const pts = order.map(idx => {
+                const item = appState.onCourt[idx];
+                return `${(item.x / 100) * 800},${(item.y / 100) * 500}`;
+            }).join(' ');
+            poly.setAttribute('points', pts);
+        }
+
+        function renderCourtAndLineup() {
+            const tokensLayer = document.getElementById('court-tokens-layer');
+            const startersList = document.getElementById('starters-list');
+            const benchList = document.getElementById('bench-list');
+
+            tokensLayer.innerHTML = '';
+            startersList.innerHTML = '';
+            benchList.innerHTML = '';
+
+            // Texto de ajuda para troca
+            const helperText = document.getElementById('swap-helper-text');
+            if (selectedStarterIndex !== null) {
+                const selPlayer = getPlayerById(appState.onCourt[selectedStarterIndex]?.playerId);
+                helperText.innerHTML = `<span class="text-amber-500 font-bold">Substituindo ${selPlayer?.name}:</span> clique em um reserva abaixo.`;
+            } else {
+                helperText.textContent = 'Selecione um titular abaixo ou na quadra para substituir.';
+            }
+
+            const onCourtIds = appState.onCourt.map(item => item.playerId);
+
+            // 1. Renderizar Titulares (Tokens na Quadra + Lista Lateral)
+            appState.onCourt.forEach((item, index) => {
+                const player = getPlayerById(item.playerId);
+                if (!player) return;
+
+                const isSelected = selectedStarterIndex === index;
+                const badgeStyle = getRoleBadgeStyle(player.role);
+
+                // Token na Quadra
+                const token = document.createElement('div');
+                token.className = `player-token absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 ${isSelected ? 'token-selected rounded-full' : ''}`;
+                token.style.left = `${item.x}%`;
+                token.style.top = `${item.y}%`;
+
+                token.innerHTML = `
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 ${badgeStyle} shadow-lg flex flex-col items-center justify-center font-black text-[10px] sm:text-xs leading-none">
+                        <span>${item.slot.replace('-E','').replace('-D','')}</span>
+                    </div>
+                    <span class="mt-1 px-2 py-0.5 rounded-md bg-zinc-950/90 text-white text-[10px] sm:text-xs font-bold whitespace-nowrap shadow">
+                        ${getShortName(player.name)}
+                    </span>
+                `;
+
+                setupTokenInteraction(token, index);
+                tokensLayer.appendChild(token);
+
+                // Linha na lista "Time Titular"
+                const row = document.createElement('div');
+                row.onclick = () => selectStarterForSwap(index);
+                row.className = `cursor-pointer flex items-center justify-between p-2.5 rounded-xl border transition ${
+                    isSelected
+                    ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500'
+                    : 'bg-slate-50 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 hover:border-emerald-500/50'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${badgeStyle}">${item.slot}</span>
+                        <div class="truncate">
+                            <div class="text-xs sm:text-sm font-bold truncate">${player.name}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">${player.role}</div>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                        isSelected 
+                        ? 'bg-amber-500 text-zinc-950' 
+                        : 'bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
+                    }">
+                        ${isSelected ? 'Selecionado' : 'Trocar'}
+                    </span>
+                `;
+                startersList.appendChild(row);
+            });
+
+            updateTacticalPolygon();
+
+            // 2. Renderizar Banco de Reservas
+            const benchPlayers = appState.players.filter(p => !onCourtIds.includes(p.id));
+            document.getElementById('bench-count').textContent = benchPlayers.length;
+
+            benchPlayers.forEach(player => {
+                const card = document.createElement('button');
+                card.onclick = () => putBenchPlayerOnCourt(player.id);
+                card.className = `w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition ${
+                    !player.present
+                    ? 'bg-slate-100/40 dark:bg-zinc-950/20 border-slate-200/50 dark:border-zinc-800/40 opacity-50'
+                    : selectedStarterIndex !== null
+                        ? 'bg-emerald-500/10 border-emerald-500 hover:bg-emerald-500/20'
+                        : 'bg-white dark:bg-zinc-950/40 border-slate-200 dark:border-zinc-800 hover:border-emerald-500/60'
+                }`;
+
+                card.innerHTML = `
+                    <div class="min-w-0 pr-2">
+                        <div class="text-xs sm:text-sm font-bold flex items-center gap-1.5 truncate">
+                            <span class="truncate">${player.name}</span>
+                            ${!player.present ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-500 shrink-0">Ausente</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">${player.role}</div>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                        selectedStarterIndex !== null && player.present
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    }">
+                        Entrar
+                    </span>
+                `;
+                benchList.appendChild(card);
+            });
+        }
+
+        function selectStarterForSwap(index) {
+            selectedStarterIndex = selectedStarterIndex === index ? null : index;
+            renderCourtAndLineup();
+        }
+
+        function putBenchPlayerOnCourt(benchPlayerId) {
+            const benchPlayer = getPlayerById(benchPlayerId);
+            if (!benchPlayer) return;
+
+            let targetIdx = selectedStarterIndex;
+
+            // Se nenhum titular foi clicado antes, escolhe automaticamente o titular da mesma função
+            if (targetIdx === null) {
+                targetIdx = appState.onCourt.findIndex(item => {
+                    const starter = getPlayerById(item.playerId);
+                    if (!starter) return false;
+                    if (benchPlayer.role.includes('Goleiro') && starter.role.includes('Goleiro')) return true;
+                    if (benchPlayer.role.includes('Fixo') && starter.role.includes('Fixo')) return true;
+                    if (benchPlayer.role.includes('Pivô') && starter.role.includes('Pivô')) return true;
+                    if (benchPlayer.role.includes('Ala') && starter.role.includes('Ala')) return true;
+                    return false;
+                });
+                if (targetIdx === -1) targetIdx = 4; // Fallback: posição do Pivô/Atacante
+            }
+
+            const outgoing = getPlayerById(appState.onCourt[targetIdx].playerId);
+            appState.onCourt[targetIdx].playerId = benchPlayerId;
+            appState.activeQuartet = 'custom';
+            selectedStarterIndex = null;
+
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`🔄 ${benchPlayer.name} entrou no lugar de ${outgoing.name}.`, 'success');
+        }
