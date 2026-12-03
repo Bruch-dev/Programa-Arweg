@@ -915,3 +915,70 @@
             player.note = newNote.trim();
             saveState();
         }
+
+        /**
+         * ADICIONAR / REMOVER ATLETAS DO ELENCO
+         */
+        function openAddPlayerModal() {
+            document.getElementById('new-player-name').value = '';
+            document.getElementById('new-player-note').value = '';
+            const modal = document.getElementById('add-player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-player-name').focus();
+        }
+
+        function closeAddPlayerModal() {
+            const modal = document.getElementById('add-player-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addNewPlayer() {
+            const nameInput = document.getElementById('new-player-name').value.trim();
+            const roleInput = document.getElementById('new-player-role').value;
+            const noteInput = document.getElementById('new-player-note').value.trim();
+
+            if (!nameInput) {
+                showToast('Digite o nome do jogador!', 'warning');
+                return;
+            }
+
+            const newId = 'player_' + Date.now();
+            appState.players.push({
+                id: newId,
+                name: nameInput,
+                role: roleInput,
+                present: true,
+                note: noteInput
+            });
+
+            closeAddPlayerModal();
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+            showToast(`${nameInput} adicionado ao banco de reservas!`, 'success');
+        }
+
+        function removePlayer(playerId) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+
+            if (appState.onCourt.some(item => item.playerId === playerId)) {
+                showToast('Substitua esse jogador da quadra antes de removê-lo do elenco.', 'warning');
+                return;
+            }
+
+            showConfirmModal(
+                'Remover Jogador',
+                `Deseja remover ${player.name} do elenco?`,
+                () => {
+                    appState.players = appState.players.filter(p => p.id !== playerId);
+                    renderCourtAndLineup();
+                    renderRoster();
+                    saveState();
+                    showToast(`${player.name} removido do elenco.`, 'info');
+                }
+            );
+        }
+
