@@ -12,7 +12,7 @@
 }
 
 
-{
+* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -509,4 +509,46 @@ select, input[type="text"] {
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+
+/* ===== Carta do jogador ===== */
+.hidden {
+  display: none !important;
+}
+
+
+.clicavel {
+  cursor: pointer;
+}
+
+
+.clicavel:hover {
+  color: var(--primary);
+}
+
+
+.carta-content {
+  position: relative;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+
+.carta-img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+
+.carta-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.7rem;
 }

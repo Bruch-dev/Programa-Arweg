@@ -35,7 +35,7 @@
         </div>
       </div>
 
-      <p class="helper-text">Arraste os jogadores para ajustar o posicionamento ou clique para trocar com um reserva.</p>
+      <p class="helper-text">Arraste os jogadores para ajustar o posicionamento ou clique para ver a carta.</p>
 
       <div class="court" id="futsal-court">
         <!-- Linhas da quadra -->
@@ -89,6 +89,16 @@
       </div>
       <p>Escolha quem entra no lugar:</p>
       <div id="modal-reservas-opcoes" class="modal-options"></div>
+    </div>
+  </div>
+
+  <!-- Modal da Carta -->
+  <div id="modal-carta" class="modal hidden" onclick="if (event.target === this) fecharModalCarta()">
+    <div class="modal-content carta-content">
+      <button class="close-btn carta-close" onclick="fecharModalCarta()">&times;</button>
+      <img id="carta-img" class="carta-img hidden" src="" alt="">
+      <p id="carta-vazia" class="helper-text hidden"></p>
+      <button id="carta-btn-sub" class="btn btn-secondary hidden">Substituir</button>
     </div>
   </div>
 
