@@ -982,3 +982,27 @@
             );
         }
 
+        /**
+         * RESTAURAR CONFIGURAÇÃO INICIAL
+         */
+        function confirmRestoreDefault() {
+            showConfirmModal(
+                'Restaurar Padrão',
+                'Isso voltará os 9 jogadores originais, suas posições iniciais e a formação 3-1 na quadra. Continuar?',
+                () => {
+                    localStorage.removeItem('futsal_org_tatica_v2');
+                    location.reload();
+                }
+            );
+        }
+
+        // Inicialização
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateControlsUI();
+            renderCourtAndLineup();
+            renderRoster();
+        });
+    </script>
+</body>
+</html>
