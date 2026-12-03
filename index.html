@@ -372,3 +372,637 @@
         // Índice do titular selecionado para troca rápida (0 a 4, ou null)
         let selectedStarterIndex = null;
 
+        /**
+         * PERSISTÊNCIA LOCAL (LOCALSTORAGE)
+         */
+        function loadState() {
+            try {
+                const raw = localStorage.getItem('futsal_org_tatica_v2');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = { ...appState, ...parsed };
+                }
+            } catch (e) {
+                console.error('Erro ao carregar dados:', e);
+            }
+            applyTheme(appState.theme);
+            document.getElementById('team-name-input').value = appState.teamName || 'MEU TIME DE FUTSAL';
+        }
+
+        function saveState() {
+            try {
+                appState.teamName = document.getElementById('team-name-input').value.trim() || 'MEU TIME DE FUTSAL';
+                localStorage.setItem('futsal_org_tatica_v2', JSON.stringify(appState));
+            } catch (e) {
+                console.error('Erro ao salvar dados:', e);
+            }
+        }
+
+        /**
+         * UTILITÁRIOS DE UI (TOAST E MODAL)
+         */
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-zinc-900 text-white border-zinc-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warning: 'bg-amber-500 text-zinc-950 border-amber-400 font-bold'
+            };
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+
+            requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+            document.getElementById('confirm-cancel').onclick = close;
+            document.getElementById('confirm-ok').onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        /**
+         * TEMA CLARO / ESCURO
+         */
+        function applyTheme(theme) {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            appState.theme = theme;
+        }
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
+            saveState();
+        });
+
+        /**
+         * ESQUEMAS TÁTICOS E QUARTETOS
+         */
+        function getPlayerById(id) {
+            return appState.players.find(p => p.id === id);
+        }
+
+        function getShortName(fullName) {
+            const parts = fullName.trim().split(' ');
+            if (parts.length === 1) return parts[0];
+            if (parts[0].toLowerCase() === 'gustavo') {
+                return `G. ${parts[1]}`;
+            }
+            return `${parts[0]} ${parts[1][0]}.`;
+        }
+
+        function setFormation(formationKey) {
+            const form = FORMATIONS[formationKey];
+            if (!form) return;
+            appState.formation = formationKey;
+
+            appState.onCourt.forEach((item, idx) => {
+                const slotData = form.slots[idx];
+                if (slotData) {
+                    item.slot = slotData.slot;
+                    item.x = slotData.x;
+                    item.y = slotData.y;
+                }
+            });
+
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`Esquema ${form.label} aplicado na quadra!`, 'success');
+        }
+
+        function loadQuartet(num) {
+            appState.activeQuartet = num;
+            const form = FORMATIONS[appState.formation] || FORMATIONS['3-1'];
+            const ids = num === 1
+                ? ['roger', 'gustavo_s', 'gustavo_a', 'samuel', 'joao']
+                : ['roger', 'rafael', 'pedro', 'vitor', 'michel'];
+
+            // Garante que os IDs existam no elenco atual
+            const validIds = ids.map((id, i) => getPlayerById(id) ? id : (appState.players[i]?.id || appState.players[0].id));
+
+            appState.onCourt = validIds.map((pid, idx) => ({
+                playerId: pid,
+                slot: form.slots[idx].slot,
+                x: form.slots[idx].x,
+                y: form.slots[idx].y
+            }));
+
+            selectedStarterIndex = null;
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`Quarteto ${num} posicionado em quadra!`, 'info');
+        }
+
+        function saveCustomQuartet() {
+            appState.savedCustomQuartet = JSON.parse(JSON.stringify(appState.onCourt));
+            saveState();
+            updateControlsUI();
+            showToast('Formação atual salva como favorita!', 'success');
+        }
+
+        function loadCustomQuartet() {
+            if (!appState.savedCustomQuartet) return;
+            appState.onCourt = JSON.parse(JSON.stringify(appState.savedCustomQuartet));
+            appState.activeQuartet = 'custom';
+            selectedStarterIndex = null;
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast('Formação salva carregada na quadra!', 'info');
+        }
+
+        function updateControlsUI() {
+            // Botões de Esquema
+            ['3-1', '2-2', '4-0'].forEach(key => {
+                const btn = document.getElementById(`form-${key}`);
+                if (appState.formation === key) {
+                    btn.className = 'formation-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'formation-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition';
+                }
+            });
+
+            // Botões de Quartetos
+            const q1 = document.getElementById('btn-q1');
+            const q2 = document.getElementById('btn-q2');
+            const activeClass = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition';
+            const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:border-emerald-500/50 transition';
+
+            q1.className = appState.activeQuartet === 1 ? activeClass : inactiveClass;
+            q2.className = appState.activeQuartet === 2 ? activeClass : inactiveClass;
+
+            document.getElementById('current-formation-badge').textContent = appState.formation;
+
+            const loadSavedBtn = document.getElementById('btn-load-saved');
+            if (appState.savedCustomQuartet) {
+                loadSavedBtn.classList.remove('hidden');
+            } else {
+                loadSavedBtn.classList.add('hidden');
+            }
+        }
+
+        /**
+         * RENDERIZAÇÃO DA QUADRA, TITULARES E BANCO DE RESERVAS
+         */
+        function getRoleBadgeStyle(roleOrSlot) {
+            const val = roleOrSlot.toUpperCase();
+            if (val.includes('GOL')) return 'bg-amber-500 border-amber-200 text-zinc-950';
+            if (val.includes('FIX')) return 'bg-blue-600 border-blue-200 text-white';
+            if (val.includes('PIV')) return 'bg-rose-600 border-rose-200 text-white';
+            if (val.includes('CORINGA')) return 'bg-purple-600 border-purple-200 text-white';
+            return 'bg-zinc-900 border-emerald-300 text-white';
+        }
+
+        function updateTacticalPolygon() {
+            const poly = document.getElementById('tactical-lines');
+            if (!poly || appState.onCourt.length < 5) return;
+            // Conecta os 4 jogadores de linha (índices 1, 2, 4, 3 para formar o polígono sem cruzar)
+            const order = [1, 2, 4, 3];
+            const pts = order.map(idx => {
+                const item = appState.onCourt[idx];
+                return `${(item.x / 100) * 800},${(item.y / 100) * 500}`;
+            }).join(' ');
+            poly.setAttribute('points', pts);
+        }
+
+        function renderCourtAndLineup() {
+            const tokensLayer = document.getElementById('court-tokens-layer');
+            const startersList = document.getElementById('starters-list');
+            const benchList = document.getElementById('bench-list');
+
+            tokensLayer.innerHTML = '';
+            startersList.innerHTML = '';
+            benchList.innerHTML = '';
+
+            // Texto de ajuda para troca
+            const helperText = document.getElementById('swap-helper-text');
+            if (selectedStarterIndex !== null) {
+                const selPlayer = getPlayerById(appState.onCourt[selectedStarterIndex]?.playerId);
+                helperText.innerHTML = `<span class="text-amber-500 font-bold">Substituindo ${selPlayer?.name}:</span> clique em um reserva abaixo.`;
+            } else {
+                helperText.textContent = 'Selecione um titular abaixo ou na quadra para substituir.';
+            }
+
+            const onCourtIds = appState.onCourt.map(item => item.playerId);
+
+            // 1. Renderizar Titulares (Tokens na Quadra + Lista Lateral)
+            appState.onCourt.forEach((item, index) => {
+                const player = getPlayerById(item.playerId);
+                if (!player) return;
+
+                const isSelected = selectedStarterIndex === index;
+                const badgeStyle = getRoleBadgeStyle(player.role);
+
+                // Token na Quadra
+                const token = document.createElement('div');
+                token.className = `player-token absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 ${isSelected ? 'token-selected rounded-full' : ''}`;
+                token.style.left = `${item.x}%`;
+                token.style.top = `${item.y}%`;
+
+                token.innerHTML = `
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 ${badgeStyle} shadow-lg flex flex-col items-center justify-center font-black text-[10px] sm:text-xs leading-none">
+                        <span>${item.slot.replace('-E','').replace('-D','')}</span>
+                    </div>
+                    <span class="mt-1 px-2 py-0.5 rounded-md bg-zinc-950/90 text-white text-[10px] sm:text-xs font-bold whitespace-nowrap shadow">
+                        ${getShortName(player.name)}
+                    </span>
+                `;
+
+                setupTokenInteraction(token, index);
+                tokensLayer.appendChild(token);
+
+                // Linha na lista "Time Titular"
+                const row = document.createElement('div');
+                row.onclick = () => selectStarterForSwap(index);
+                row.className = `cursor-pointer flex items-center justify-between p-2.5 rounded-xl border transition ${
+                    isSelected
+                    ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500'
+                    : 'bg-slate-50 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 hover:border-emerald-500/50'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${badgeStyle}">${item.slot}</span>
+                        <div class="truncate">
+                            <div class="text-xs sm:text-sm font-bold truncate">${player.name}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">${player.role}</div>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                        isSelected 
+                        ? 'bg-amber-500 text-zinc-950' 
+                        : 'bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
+                    }">
+                        ${isSelected ? 'Selecionado' : 'Trocar'}
+                    </span>
+                `;
+                startersList.appendChild(row);
+            });
+
+            updateTacticalPolygon();
+
+            // 2. Renderizar Banco de Reservas
+            const benchPlayers = appState.players.filter(p => !onCourtIds.includes(p.id));
+            document.getElementById('bench-count').textContent = benchPlayers.length;
+
+            benchPlayers.forEach(player => {
+                const card = document.createElement('button');
+                card.onclick = () => putBenchPlayerOnCourt(player.id);
+                card.className = `w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition ${
+                    !player.present
+                    ? 'bg-slate-100/40 dark:bg-zinc-950/20 border-slate-200/50 dark:border-zinc-800/40 opacity-50'
+                    : selectedStarterIndex !== null
+                        ? 'bg-emerald-500/10 border-emerald-500 hover:bg-emerald-500/20'
+                        : 'bg-white dark:bg-zinc-950/40 border-slate-200 dark:border-zinc-800 hover:border-emerald-500/60'
+                }`;
+
+                card.innerHTML = `
+                    <div class="min-w-0 pr-2">
+                        <div class="text-xs sm:text-sm font-bold flex items-center gap-1.5 truncate">
+                            <span class="truncate">${player.name}</span>
+                            ${!player.present ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-500 shrink-0">Ausente</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">${player.role}</div>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                        selectedStarterIndex !== null && player.present
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    }">
+                        Entrar
+                    </span>
+                `;
+                benchList.appendChild(card);
+            });
+        }
+
+        function selectStarterForSwap(index) {
+            selectedStarterIndex = selectedStarterIndex === index ? null : index;
+            renderCourtAndLineup();
+        }
+
+        function putBenchPlayerOnCourt(benchPlayerId) {
+            const benchPlayer = getPlayerById(benchPlayerId);
+            if (!benchPlayer) return;
+
+            let targetIdx = selectedStarterIndex;
+
+            // Se nenhum titular foi clicado antes, escolhe automaticamente o titular da mesma função
+            if (targetIdx === null) {
+                targetIdx = appState.onCourt.findIndex(item => {
+                    const starter = getPlayerById(item.playerId);
+                    if (!starter) return false;
+                    if (benchPlayer.role.includes('Goleiro') && starter.role.includes('Goleiro')) return true;
+                    if (benchPlayer.role.includes('Fixo') && starter.role.includes('Fixo')) return true;
+                    if (benchPlayer.role.includes('Pivô') && starter.role.includes('Pivô')) return true;
+                    if (benchPlayer.role.includes('Ala') && starter.role.includes('Ala')) return true;
+                    return false;
+                });
+                if (targetIdx === -1) targetIdx = 4; // Fallback: posição do Pivô/Atacante
+            }
+
+            const outgoing = getPlayerById(appState.onCourt[targetIdx].playerId);
+            appState.onCourt[targetIdx].playerId = benchPlayerId;
+            appState.activeQuartet = 'custom';
+            selectedStarterIndex = null;
+
+            updateControlsUI();
+            renderCourtAndLineup();
+            saveState();
+            showToast(`🔄 ${benchPlayer.name} entrou no lugar de ${outgoing.name}.`, 'success');
+        }
+
+/**
+         * DRAG & DROP + CLIQUE NOS TOKENS DA QUADRA (MOUSE E TOUCH)
+         */
+        function setupTokenInteraction(tokenEl, courtIndex) {
+            const court = document.getElementById('court-container');
+            let isDragging = false;
+            let hasMoved = false;
+            let startX = 0;
+            let startY = 0;
+
+            const onMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                if (Math.abs(clientX - startX) > 4 || Math.abs(clientY - startY) > 4) {
+                    hasMoved = true;
+                }
+                const rect = court.getBoundingClientRect();
+                let xPct = ((clientX - rect.left) / rect.width) * 100;
+                let yPct = ((clientY - rect.top) / rect.height) * 100;
+
+                xPct = Math.max(5, Math.min(95, xPct));
+                yPct = Math.max(8, Math.min(92, yPct));
+
+                tokenEl.style.left = `${xPct}%`;
+                tokenEl.style.top = `${yPct}%`;
+                appState.onCourt[courtIndex].x = Math.round(xPct * 10) / 10;
+                appState.onCourt[courtIndex].y = Math.round(yPct * 10) / 10;
+                updateTacticalPolygon();
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                tokenEl.classList.remove('dragging');
+
+                window.removeEventListener('mousemove', mouseMoveHandler);
+                window.removeEventListener('mouseup', onEnd);
+                window.removeEventListener('touchmove', touchMoveHandler);
+                window.removeEventListener('touchend', onEnd);
+
+                if (!hasMoved) {
+                    // Foi um clique simples: seleciona/desseleciona para troca
+                    selectStarterForSwap(courtIndex);
+                } else {
+                    saveState();
+                }
+            };
+
+            const mouseMoveHandler = e => onMove(e.clientX, e.clientY);
+            const touchMoveHandler = e => {
+                if (e.touches.length > 0) {
+                    onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            };
+
+            tokenEl.addEventListener('mousedown', e => {
+                e.preventDefault();
+                isDragging = true;
+                hasMoved = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                tokenEl.classList.add('dragging');
+                window.addEventListener('mousemove', mouseMoveHandler);
+                window.addEventListener('mouseup', onEnd);
+            });
+
+            tokenEl.addEventListener('touchstart', e => {
+                if (e.touches.length > 0) {
+                    isDragging = true;
+                    hasMoved = false;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    tokenEl.classList.add('dragging');
+                    window.addEventListener('touchmove', touchMoveHandler, { passive: false });
+                    window.addEventListener('touchend', onEnd);
+                }
+            }, { passive: true });
+        }
+
+/**
+         * GESTÃO DO ELENCO (EDITAR POSIÇÕES, PRESENÇA, OBSERVAÇÕES E ADICIONAR/REMOVER)
+         */
+        function renderRoster() {
+            const grid = document.getElementById('roster-grid');
+            grid.innerHTML = '';
+
+            const presentCount = appState.players.filter(p => p.present).length;
+            document.getElementById('header-present-badge').textContent = `${presentCount}/${appState.players.length} Disponíveis`;
+
+            const onCourtIds = appState.onCourt.map(item => item.playerId);
+
+            appState.players.forEach(player => {
+                const isStarter = onCourtIds.includes(player.id);
+                const badgeStyle = getRoleBadgeStyle(player.role);
+
+                const roleOptions = AVAILABLE_ROLES.map(r => 
+                    `<option value="${r}" ${player.role === r ? 'selected' : ''}>${r}</option>`
+                ).join('');
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
+                    player.present 
+                    ? 'bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200 dark:border-zinc-800' 
+                    : 'bg-slate-100/40 dark:bg-zinc-950/20 border-slate-200/50 dark:border-zinc-800/40 opacity-65'
+                }`;
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Linha Superior: Nome, Status Titular/Reserva e Presença -->
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-extrabold text-base">${player.name}</h3>
+                                    ${isStarter 
+                                        ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Titular</span>' 
+                                        : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">Reserva</span>'
+                                    }
+                                </div>
+                            </div>
+
+                            <button onclick="togglePresence('${player.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition shrink-0 ${
+                                player.present 
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25' 
+                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/25'
+                            }">
+                                ${player.present ? '✓ Confirmado' : '✕ Ausente'}
+                            </button>
+                        </div>
+
+                        <!-- Seletor de Posição (Editável a qualquer momento) -->
+                        <div class="mb-3">
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Posição Principal</label>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full shrink-0 ${badgeStyle.split(' ')[0]}"></span>
+                                <select onchange="changePlayerRole('${player.id}', this.value)" class="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-bold px-3 py-2 focus:outline-none focus:border-emerald-500 transition">
+                                    ${roleOptions}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Campo de Observação / Característica -->
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Características / Notas</label>
+                            <input type="text" value="${player.note || ''}" onchange="updatePlayerNote('${player.id}', this.value)" placeholder="Ex: Canhoto, bom passe..." class="w-full bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl text-xs px-3 py-2 text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-emerald-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Rodapé Discreto do Card (Remover se houver mais de 5 atletas) -->
+                    ${appState.players.length > 5 ? `
+                        <div class="pt-2 border-t border-slate-200/60 dark:border-zinc-800/80 flex justify-end">
+                            <button onclick="removePlayer('${player.id}')" class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 transition">
+                                Remover do elenco
+                            </button>
+                        </div>
+                    ` : ''}
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function changePlayerRole(playerId, newRole) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.role = newRole;
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+            showToast(`Posição de ${player.name} alterada para ${newRole}.`, 'info');
+        }
+
+        function togglePresence(playerId) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.present = !player.present;
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+        }
+
+        function updatePlayerNote(playerId, newNote) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+            player.note = newNote.trim();
+            saveState();
+        }
+
+        /**
+         * ADICIONAR / REMOVER ATLETAS DO ELENCO
+         */
+        function openAddPlayerModal() {
+            document.getElementById('new-player-name').value = '';
+            document.getElementById('new-player-note').value = '';
+            const modal = document.getElementById('add-player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-player-name').focus();
+        }
+
+        function closeAddPlayerModal() {
+            const modal = document.getElementById('add-player-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addNewPlayer() {
+            const nameInput = document.getElementById('new-player-name').value.trim();
+            const roleInput = document.getElementById('new-player-role').value;
+            const noteInput = document.getElementById('new-player-note').value.trim();
+
+            if (!nameInput) {
+                showToast('Digite o nome do jogador!', 'warning');
+                return;
+            }
+
+            const newId = 'player_' + Date.now();
+            appState.players.push({
+                id: newId,
+                name: nameInput,
+                role: roleInput,
+                present: true,
+                note: noteInput
+            });
+
+            closeAddPlayerModal();
+            renderCourtAndLineup();
+            renderRoster();
+            saveState();
+            showToast(`${nameInput} adicionado ao banco de reservas!`, 'success');
+        }
+
+        function removePlayer(playerId) {
+            const player = getPlayerById(playerId);
+            if (!player) return;
+
+            if (appState.onCourt.some(item => item.playerId === playerId)) {
+                showToast('Substitua esse jogador da quadra antes de removê-lo do elenco.', 'warning');
+                return;
+            }
+
+            showConfirmModal(
+                'Remover Jogador',
+                `Deseja remover ${player.name} do elenco?`,
+                () => {
+                    appState.players = appState.players.filter(p => p.id !== playerId);
+                    renderCourtAndLineup();
+                    renderRoster();
+                    saveState();
+                    showToast(`${player.name} removido do elenco.`, 'info');
+                }
+            );
+        }
+
+        /**
+         * RESTAURAR CONFIGURAÇÃO INICIAL
+         */
+        function confirmRestoreDefault() {
+            showConfirmModal(
+                'Restaurar Padrão',
+                'Isso voltará os 9 jogadores originais, suas posições iniciais e a formação 3-1 na quadra. Continuar?',
+                () => {
+                    localStorage.removeItem('futsal_org_tatica_v2');
+                    location.reload();
+                }
+            );
+        }
+
+        // Inicialização
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateControlsUI();
+            renderCourtAndLineup();
+            renderRoster();
+        });
+    </script>
+</body>
+</html>
